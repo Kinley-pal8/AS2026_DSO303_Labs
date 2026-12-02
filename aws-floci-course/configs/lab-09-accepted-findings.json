@@ -1,0 +1,53 @@
+{
+  "_purpose": "Lab 09 Exercise 2. Findings usms-iam-audit.sh reports as ACCEPTED instead of HIGH/MED. Every entry is a decision with a reason and a compensating control, not a suppression. 'finding' is matched as a substring of the audit's text, for that role only. Review every entry by 'review_by'.",
+  "accepted": [
+    {
+      "role": "usms-ec2-app-role",
+      "finding": "trust policy: service principal ec2.amazonaws.com with NO Condition",
+      "reason": "EC2 does not send aws:SourceArn or aws:SourceAccount when it obtains instance-profile credentials, so a confused-deputy condition on this trust would make the role unassumable by every instance, usms-web-01 included.",
+      "compensating": "Only iam:PassRole decides which instance gets this role: USMSDeployBase explicitly denies passing any role to ec2.amazonaws.com, and IMDSv2 with hop limit 1 is the intended control on the credentials themselves (not applicable on this Floci build, Step 11).",
+      "decided": "2026-11-24",
+      "review_by": "2027-05-24"
+    },
+    {
+      "role": "usms-eks-node-role",
+      "finding": "trust policy: service principal ec2.amazonaws.com with NO Condition",
+      "reason": "Same mechanism as usms-ec2-app-role: worker nodes are EC2 instances and receive this role through an instance profile, which carries no source ARN.",
+      "compensating": "The node group is the only principal that passes it; the longer-term fix is IRSA so pods stop inheriting it (Lab 07/08 readiness notes).",
+      "decided": "2026-11-24",
+      "review_by": "2027-05-24"
+    },
+    {
+      "role": "AWSServiceRoleForEcsApplicationAutoscaling",
+      "finding": "trust policy: service principal ecs.application-autoscaling.amazonaws.com with NO Condition",
+      "reason": "A service-linked role: AWS owns and writes its trust policy and IAM refuses update-assume-role-policy on it.",
+      "compensating": "Its permissions are AWS-managed and limited to ECS service scaling; only Application Auto Scaling in this account can use it.",
+      "decided": "2026-11-24",
+      "review_by": "2027-05-24"
+    },
+    {
+      "role": "usms-eks-cluster-role",
+      "finding": "trust policy: service principal eks.amazonaws.com with NO Condition",
+      "reason": "Out of this review's scope (Section 3: the audit covers the EC2/ECS estate of Labs 01 to 06). Deferred, not dismissed.",
+      "compensating": "Only usms-developer-role created the cluster (Lab 07); add aws:SourceAccount here in the EKS-focused review.",
+      "decided": "2026-11-24",
+      "review_by": "2026-12-31"
+    },
+    {
+      "role": "usms-deploy-role",
+      "finding": "no permissions boundary",
+      "reason": "False positive on this Floci build: get-role never returns PermissionsBoundary, but simulate-principal-policy returns explicitDeny for actions denied ONLY by USMSPermissionsBoundary (outputs/lab-09-step8-boundary-sim.txt), so the boundary is stored and evaluated.",
+      "compensating": "verify-lab-09.sh still checks the readback and still fails it, so the gap stays visible.",
+      "decided": "2026-11-24",
+      "review_by": "on the next Floci upgrade"
+    },
+    {
+      "role": "usms-breakglass-role",
+      "finding": "no permissions boundary",
+      "reason": "Same Floci readback gap as usms-deploy-role; the simulator returns explicitDeny for iam:CreateUser on this role.",
+      "compensating": "As for usms-deploy-role.",
+      "decided": "2026-11-24",
+      "review_by": "on the next Floci upgrade"
+    }
+  ]
+}

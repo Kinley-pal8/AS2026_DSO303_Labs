@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SuspendOrResumeScalingOnTheEnrolmentServiceOnly",
+      "Effect": "Allow",
+      "Action": "application-autoscaling:RegisterScalableTarget",
+      "Resource": "arn:aws:application-autoscaling:us-east-1:000000000000:scalable-target/*",
+      "Condition": { "StringEquals": { "application-autoscaling:service-namespace": "ecs" } }
+    },
+    {
+      "Sid": "ReadTheStateBeforeAndAfter",
+      "Effect": "Allow",
+      "Action": "application-autoscaling:DescribeScalableTargets",
+      "Resource": "*"
+    }
+  ]
+}

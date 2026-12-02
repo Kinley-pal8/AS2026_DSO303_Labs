@@ -1,0 +1,38 @@
+[
+  {
+    "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+    "PrefixListIds": [
+      { "PrefixListId": "pl-63a5400a", "Description": "1. S3 via the Lab 02 gateway endpoint - Lab 10 transcripts" }
+    ]
+  },
+  {
+    "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443,
+    "IpRanges": [
+      { "CidrIp": "0.0.0.0/0", "Description": "2. HTTPS to AWS service endpoints incl. STS - narrow to interface endpoints on real AWS" }
+    ]
+  },
+  {
+    "IpProtocol": "tcp", "FromPort": 80, "ToPort": 80,
+    "UserIdGroupPairs": [
+      { "GroupId": "sg-3db24c4bfcba38b56", "Description": "3. the enrolment API, which since Lab 05 is the load balancer, not the tasks" }
+    ]
+  },
+  {
+    "IpProtocol": "tcp", "FromPort": 5432, "ToPort": 5432,
+    "UserIdGroupPairs": [
+      { "GroupId": "sg-79cfc048d6041b0a7", "Description": "4. PostgreSQL on the data tier" }
+    ]
+  },
+  {
+    "IpProtocol": "udp", "FromPort": 53, "ToPort": 53,
+    "IpRanges": [
+      { "CidrIp": "10.0.0.2/32", "Description": "5a. DNS to the VPC resolver (base+2) - UDP, the normal case" }
+    ]
+  },
+  {
+    "IpProtocol": "tcp", "FromPort": 53, "ToPort": 53,
+    "IpRanges": [
+      { "CidrIp": "10.0.0.2/32", "Description": "5b. DNS over TCP to the resolver - truncated (TC) answers over 512 bytes retry here" }
+    ]
+  }
+]
