@@ -1,0 +1,36 @@
+version: 0.2
+
+env:
+  variables:
+    SERVICE_NAME: "results"
+    ARTIFACT_DIR: "dist"
+
+phases:
+  pre_build:
+    commands:
+      - echo "--- pre_build ---"
+      - test -f VERSION || { echo "VERSION file is missing"; exit 1; }
+  build:
+    commands:
+      - echo "--- build ---"
+      - USMS_RELEASE="$(tr -d '[:space:]' < VERSION)"
+      - rm -rf "$ARTIFACT_DIR" && mkdir -p "$ARTIFACT_DIR"
+      - sed -e "s|__RELEASE__|$USMS_RELEASE|g" src/index.html > "$ARTIFACT_DIR/index.html"
+      - |
+        cat > "$ARTIFACT_DIR/build-metadata.json" << META
+        {
+          "service": "$SERVICE_NAME",
+          "release": "$USMS_RELEASE",
+          "buildId": "${CODEBUILD_BUILD_ID:-local}"
+        }
+        META
+  post_build:
+    commands:
+      - echo "--- post_build ---"
+      - test -f "$ARTIFACT_DIR/index.html" && ! grep -q '__RELEASE__' "$ARTIFACT_DIR/index.html"
+      - python3 -m json.tool "$ARTIFACT_DIR/build-metadata.json"
+
+artifacts:
+  base-directory: dist
+  files:
+    - '**/*'

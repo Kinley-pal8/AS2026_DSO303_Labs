@@ -1,0 +1,87 @@
+version: 0.2
+
+env:
+  variables:
+    SERVICE_NAME: "enrolment"
+    ARTIFACT_DIR: "dist"
+
+phases:
+
+  install:
+    commands:
+      - echo "--- install ---"
+      - python3 --version
+      - sed --version 2>/dev/null | head -1 || echo "BSD sed"
+
+  pre_build:
+    commands:
+      - echo "--- pre_build ---"
+      - test -f VERSION || { echo "VERSION file is missing"; exit 1; }
+      - python3 -m json.tool config/service.json > /dev/null
+      - |
+        python3 - << 'CHECK'
+        import json, sys
+        cfg = json.load(open("config/service.json"))
+        expected = {"container": "enrolment-api", "port": 80}
+        bad = ["%s: expected %r, found %r" % (k, v, cfg.get(k)) for k, v in expected.items() if cfg.get(k) != v]
+        if bad:
+            print("config/service.json does not match the ECS task definition - " + "; ".join(bad))
+            sys.exit(1)
+        CHECK
+      - echo "configuration validated"
+
+  build:
+    commands:
+      - echo "--- build ---"
+      - USMS_RELEASE="$(tr -d '[:space:]' < VERSION)"
+      - BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - echo "release=$USMS_RELEASE builtAt=$BUILT_AT"
+      - rm -rf "$ARTIFACT_DIR"
+      - mkdir -p "$ARTIFACT_DIR"
+      - cp -R src/. "$ARTIFACT_DIR"/
+      - sed -i.bak -e "s|__RELEASE__|$USMS_RELEASE|g" -e "s|__BUILT_AT__|$BUILT_AT|g" "$ARTIFACT_DIR/index.html"
+      - rm -f "$ARTIFACT_DIR/index.html.bak"
+      - |
+        cat > "$ARTIFACT_DIR/build-metadata.json" << META
+        {
+          "service": "$SERVICE_NAME",
+          "release": "$USMS_RELEASE",
+          "builtAt": "$BUILT_AT",
+          "buildId": "${CODEBUILD_BUILD_ID:-local}",
+          "sourceVersion": "${CODEBUILD_RESOLVED_SOURCE_VERSION:-local}"
+        }
+        META
+      - cp config/service.json "$ARTIFACT_DIR/service.json"
+      - |
+        python3 - << 'IMGDEF'
+        import json, os
+        container = json.load(open("config/service.json"))["container"]
+        image = os.environ.get("IMAGE_URI") or "public.ecr.aws/nginx/nginx:stable-alpine"
+        out = os.path.join(os.environ.get("ARTIFACT_DIR", "dist"), "imagedefinitions.json")
+        json.dump([{"name": container, "imageUri": image}], open(out, "w"), indent=2)
+        print("imagedefinitions.json:", container, "->", image)
+        IMGDEF
+
+  post_build:
+    commands:
+      - echo "--- post_build ---"
+      - rm -f /tmp/usms-smoke-status
+      - SMOKE_STATUS=0; bash tests/smoke.sh || SMOKE_STATUS=$?; echo "$SMOKE_STATUS" > /tmp/usms-smoke-status; test "$SMOKE_STATUS" -eq 0
+      - ls -l "$ARTIFACT_DIR"
+      - cat "$ARTIFACT_DIR/build-metadata.json"
+    finally:
+      - |
+        mkdir -p "$ARTIFACT_DIR"
+        printf 'release=%s tests_exit=%s at=%s\n' \
+          "$(tr -d '[:space:]' < VERSION)" \
+          "$(cat /tmp/usms-smoke-status 2>/dev/null || echo not-run)" \
+          "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$ARTIFACT_DIR/build-summary.txt"
+        cat "$ARTIFACT_DIR/build-summary.txt"
+
+artifacts:
+  base-directory: dist
+  files:
+    - '**/*'
+
+cache:
+  paths: []
