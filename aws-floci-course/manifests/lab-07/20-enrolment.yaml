@@ -49,6 +49,9 @@ spec:
         project: usms
         tier: app
     spec:
+      # Lab 08 Step 11: only the node group's nodes (labelled from its record) may run enrolment.
+      nodeSelector:
+        workload: usms
       # Exercise 4 (advisory): spread the replicas across nodes. ScheduleAnyway, not DoNotSchedule,
       # so a one-node cluster (or a node lost mid-roll) still runs both replicas instead of leaving one Pending.
       topologySpreadConstraints:
@@ -139,17 +142,5 @@ spec:
       port: 80
       targetPort: http
 ---
-# Exercise 4 (enforced): a voluntary disruption such as kubectl drain may never take
-# usms-enrolment below one ready pod. The eviction API refuses anything that would.
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: usms-enrolment-pdb
-  namespace: usms
-  labels:
-    app: usms-enrolment
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app: usms-enrolment
+# Exercise 4 added usms-enrolment-pdb here (minAvailable 1). Lab 08 Step 12 owns it now, with
+# maxUnavailable 1, in manifests/lab-08/30-pdb-gateway.yaml: one object, one file.

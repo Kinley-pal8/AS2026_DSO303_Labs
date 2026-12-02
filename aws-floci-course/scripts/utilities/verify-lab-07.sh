@@ -55,12 +55,14 @@ check "nodegroup usms-eks-nodes is ACTIVE" \
 echo "== Kubernetes =="
 check "kubectl reaches an API server" "kubectl version --request-timeout=10s"
 check "namespace usms exists" "kubectl get namespace usms"
-check "usms-enrolment has 2 ready replicas" \
-  "test \"\$(kubectl get deploy usms-enrolment -n usms -o jsonpath='{.status.readyReplicas}')\" = 2"
-check "usms-results has 2 ready replicas" \
-  "test \"\$(kubectl get deploy usms-results -n usms -o jsonpath='{.status.readyReplicas}')\" = 2"
-check "usms-gateway has 1 ready replica" \
-  "test \"\$(kubectl get deploy usms-gateway -n usms -o jsonpath='{.status.readyReplicas}')\" = 1"
+# Lab 08 hands replicas to HPAs (enrolment 2..8, results 2..6) and Exercise 2 runs 2 gateways,
+# so these check a floor rather than an exact count.
+check "usms-enrolment has at least 2 ready replicas" \
+  "test \"\$(kubectl get deploy usms-enrolment -n usms -o jsonpath='{.status.readyReplicas}')\" -ge 2"
+check "usms-results has at least 2 ready replicas" \
+  "test \"\$(kubectl get deploy usms-results -n usms -o jsonpath='{.status.readyReplicas}')\" -ge 2"
+check "usms-gateway has at least 1 ready replica" \
+  "test \"\$(kubectl get deploy usms-gateway -n usms -o jsonpath='{.status.readyReplicas}')\" -ge 1"
 check "service usms-enrolment has at least 2 endpoints" \
   "test \"\$(kubectl get endpoints usms-enrolment -n usms -o jsonpath='{.subsets[0].addresses}' | grep -o 'ip' | wc -l)\" -ge 2"
 check "usms-enrolment declares a cpu request (Lab 08 needs it)" \

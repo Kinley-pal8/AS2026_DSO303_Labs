@@ -1,0 +1,38 @@
+# Lab 08 Exercise 4: the results endpoint for the Examinations Office.
+# Rung 4 (Ingress) over a rung-1 ClusterIP Service: no NodePort and no LoadBalancer Service needed,
+# because target-type ip sends ALB traffic straight to pod addresses.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: usms-results-ingress
+  namespace: usms
+  labels:
+    app: usms-results
+    project: usms
+    lab: "05b"
+  annotations:
+    # Real EKS, AWS Load Balancer Controller. Inert locally (no controller).
+    # group.name: join the portal's ALB as extra listener rules - one load balancer, one bill.
+    alb.ingress.kubernetes.io/group.name: usms-portal
+    alb.ingress.kubernetes.io/group.order: "10"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    # Only the university's address range may match this rule. 10.200.0.0/16 is a placeholder
+    # for the CIDR the Examinations Office supplies; other sources fall through to the default 404.
+    alb.ingress.kubernetes.io/conditions.usms-results: >
+      [{"field":"source-ip","sourceIpConfig":{"values":["10.200.0.0/16"]}}]
+    alb.ingress.kubernetes.io/tags: Project=USMS,Tier=web,Lab=08,Owner=ExaminationsOffice
+spec:
+  rules:
+    - host: results.usms.rtc.bt
+      http:
+        paths:
+          - path: /results
+            pathType: Prefix
+            backend:
+              service:
+                name: usms-results
+                port:
+                  number: 80

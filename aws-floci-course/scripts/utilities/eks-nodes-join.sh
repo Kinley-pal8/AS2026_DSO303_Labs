@@ -35,7 +35,7 @@ for n in $(seq 1 "$DESIRED"); do
   # old Node object and its password secret remain, so remove both first.
   kubectl delete node "$NAME" --ignore-not-found >/dev/null
   kubectl -n kube-system delete secret "$NAME.node-password.k3s" --ignore-not-found >/dev/null
-  docker run -d --name "$NAME" --hostname "$NAME" --privileged --restart unless-stopped \
+  docker run -d --name "$NAME" --hostname "$NAME" --privileged \
     --tmpfs /run --tmpfs /var/run --label project=usms --label lab=07 \
     -e K3S_URL="https://$SERVER_IP:6443" -e K3S_TOKEN="$TOKEN" \
     "$IMAGE" agent --node-name "$NAME" $LABELS \
@@ -47,6 +47,8 @@ for n in $(seq 1 "$DESIRED"); do
   timeout 120 sh -c "until kubectl get node usms-eks-node-$n --no-headers 2>/dev/null | grep -qw Ready; do sleep 3; done" \
     || echo "usms-eks-node-$n did not become Ready" >&2
 done
+# No --restart policy above: an agent back at boot takes a low bridge address before k3s starts,
+# and k3s then cannot get its node IP back. eks-recover.sh rejoins the agents instead.
 # Copy the course images from the server node's cache (Troubleshooting 6). A fresh agent pulling
 # nginx from Docker Hub can stall for many minutes, leaving rollouts stuck in ContainerCreating.
 for img in docker.io/library/nginx:1.27-alpine docker.io/library/busybox:1.36; do

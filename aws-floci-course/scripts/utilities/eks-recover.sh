@@ -37,8 +37,10 @@ fix_webhook() {
 
 if docker container inspect "$SERVER" >/dev/null 2>&1 && [ "${1:-}" != --force ]; then
   echo "== a. k3s container exists - restarting it in place (data kept)"
-  # Docker hands out the lowest free bridge address, so the ECR registry must not take the IP k3s
-  # recorded as its node IP: restart the registry first, then k3s.
+  # Docker hands out the lowest free bridge address, and k3s must get back the IP it recorded as its
+  # node IP. Worker agents would hold the low addresses, so remove them first (they rejoin below);
+  # then restart the registry (it takes .2) and k3s (.3).
+  docker ps -aq --filter name=usms-eks-node- | xargs -r docker rm -f >/dev/null
   REG=floci-floci-course-ecr-registry
   docker container inspect "$REG" >/dev/null 2>&1 && { docker stop "$REG" >/dev/null; docker start "$REG" >/dev/null; }
   docker stop "$SERVER" >/dev/null 2>&1; docker start "$SERVER" >/dev/null
@@ -62,6 +64,17 @@ fi
 echo "== b. k3s container is gone - recreating"
 docker rm -f "$SERVER" >/dev/null 2>&1
 echo "== 1. recreate the cluster and node group from the committed request bodies"
+# Keep the node group's current size: the template holds Lab 07's original numbers.
+SCALING=$(aws eks describe-nodegroup --cluster-name "$USMS_EKS_CLUSTER" --nodegroup-name "$USMS_EKS_NODEGROUP" \
+  --query 'nodegroup.scalingConfig' --output json 2>/dev/null)
+NG_BODY=$(mktemp)
+python3 - "$NG_BODY" "${SCALING:-null}" << 'PYEOF'
+import json, sys
+body = json.load(open("templates/lab-07-create-nodegroup.json"))
+cur = json.loads(sys.argv[2])
+if cur: body["scalingConfig"] = cur
+json.dump(body, open(sys.argv[1], "w"))
+PYEOF
 aws eks delete-nodegroup --cluster-name "$USMS_EKS_CLUSTER" --nodegroup-name "$USMS_EKS_NODEGROUP" >/dev/null 2>&1 \
   && aws eks wait nodegroup-deleted --cluster-name "$USMS_EKS_CLUSTER" --nodegroup-name "$USMS_EKS_NODEGROUP"
 aws eks delete-cluster --name "$USMS_EKS_CLUSTER" >/dev/null 2>&1 \
@@ -73,7 +86,7 @@ aws eks delete-cluster --name "$USMS_EKS_CLUSTER" >/dev/null 2>&1 \
   aws eks create-cluster --cli-input-json file://templates/lab-07-create-cluster.json \
     --query 'cluster.[name,status]' --output text )    # subshell: the assumed credentials die with it
 aws eks wait cluster-active --name "$USMS_EKS_CLUSTER" || { echo "cluster did not become ACTIVE" >&2; exit 1; }
-aws eks create-nodegroup --cli-input-json file://templates/lab-07-create-nodegroup.json \
+aws eks create-nodegroup --cli-input-json "file://$NG_BODY" \
   --query 'nodegroup.[nodegroupName,status]' --output text
 aws eks wait nodegroup-active --cluster-name "$USMS_EKS_CLUSTER" --nodegroup-name "$USMS_EKS_NODEGROUP"
 
@@ -97,14 +110,23 @@ aws iam create-open-id-connect-provider --url "$ISSUER" --client-id-list sts.ama
   --thumbprint-list 9e99a48a9960b14926bb7f3b02e22da2b0ab7280 --query 'OpenIDConnectProviderArn' --output text 2>/dev/null \
   || echo "provider for $ISSUER already registered"
 
-echo "== 4. the application, from the manifests"
+echo "== 4. worker nodes, before the application: usms-enrolment's nodeSelector (Lab 08 Step 11)"
+echo "      needs the workload=usms nodes, or its pods stay Pending"
+"$REPO_ROOT/scripts/utilities/eks-nodes-join.sh" || echo "WARNING: worker nodes did not join" >&2
+
+echo "== 5. the application, from the manifests (Lab 07, then Lab 08 without its load generator)"
 kubectl apply -f "$USMS_K8S_MANIFEST_DIR/"
+if [ -d manifests/lab-08 ]; then
+  for f in manifests/lab-08/*.yaml; do
+    case "$f" in *loadgen*) continue ;; esac
+    kubectl apply -f "$f"
+  done
+fi
 for d in $(kubectl get deploy -n "$USMS_EKS_NAMESPACE" -o name); do
   kubectl rollout status "$d" -n "$USMS_EKS_NAMESPACE" --timeout=180s
 done
 
-echo "== 5. worker nodes and LB host ports"
-"$REPO_ROOT/scripts/utilities/eks-nodes-join.sh" || echo "WARNING: worker nodes did not join; the app still runs on the server node" >&2
+echo "== 5b. LB host ports"
 if docker container inspect usms-eks-lbfwd >/dev/null 2>&1; then
   docker start usms-eks-lbfwd >/dev/null && echo "usms-eks-lbfwd running (127.0.0.1:8081-8082)"
 else

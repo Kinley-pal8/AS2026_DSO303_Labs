@@ -116,7 +116,7 @@ Asked to repair what the lab left broken, I fixed four things. Each is a local w
 
 | Problem | Repair | Evidence |
 |---|---|---|
-| `_lb_ports_` stored but ports 8081/8082 not published | `usms-eks-lbfwd` (socat, `127.0.0.1` only, `--restart unless-stopped`) forwards host 8081/8082 to the k3s container **by name**, so it keeps working after a recreate | `outputs/lab-07-repair-lbports.txt` |
+| `_lb_ports_` stored but ports 8081/8082 not published | `usms-eks-lbfwd` (socat, `127.0.0.1` only, no restart policy: `eks-recover.sh` starts it) forwards host 8081/8082 to the k3s container **by name**, so it keeps working after a recreate | `outputs/lab-07-repair-lbports.txt` |
 | One node; the node group provisions none | `eks-nodes-join.sh` reads `desiredSize` and `labels` from the node group record and joins that many k3s agents (same version, v1.34.1). It had to solve three problems on the way: the host's `fs.inotify.max_user_instances=128` ("too many open files"; raised to 512 with `sudo`), stale `*.node-password.k3s` secrets ("hash does not match"; now deleted before a rejoin), and nginx pulls stalling for minutes on a fresh node (images now copied from the server node's cache, Troubleshooting 6) | `outputs/lab-07-repair-nodes.txt`, `lab-07-repair-crossnode.txt` (12 requests answered by both agent nodes) |
 | Step 17's secret wiring existed only as an imperative `set env` | Declared in `20-enrolment.yaml` (`kubectl diff` showed the live object already matched), so one `kubectl apply -f manifests/lab-07/` restores everything | `manifests/lab-07/20-enrolment.yaml` |
 | A restart or reboot leaves the cluster unreachable | `scripts/utilities/eks-recover.sh`, below | `outputs/lab-07-repair-reboot.txt`, `lab-07-repair-recover-test.txt` |
@@ -129,6 +129,13 @@ Asked to repair what the lab left broken, I fixed four things. Each is a local w
 After both fixes every object was still there with the **same pod names**: nothing was recreated (`outputs/lab-07-repair-reboot.txt`).
 
 **`eks-recover.sh`** handles both cases. If the k3s container exists, it restarts the registry and then k3s, patches the webhook, rejoins the agents, waits for every Deployment and smoke-tests the gateway. If the container is gone (Step 22's `floci-down.sh` case), it recreates the node group and cluster from the templates, re-registers the OIDC provider and applies the manifests. On a healthy cluster it does nothing. **Tested** on 2026-10-18 by stopping k3s and the registry the way a reboot does: back in **64 s**, `SMOKE TEST PASSED`. The recreate path repeats the commands run by hand in Step 22 but has not itself been run end to end.
+
+**A side effect of these repairs, found and fixed on 2026-11-06.** My forwarder and agents originally had `--restart unless-stopped`, and that caused two faults at boot:
+
+- The agents came back first and held the low bridge addresses, so k3s could not get its node IP back and exited (`failed to find interface with specified node ip`).
+- The forwarder took `172.19.0.2`, Floci's original address on `floci-course_default`, pushing Floci to `.3`. That is why the token webhook broke, and why EC2 containers, whose DNS server is fixed at `172.19.0.2`, can no longer resolve the ALB's `.elb.floci` name.
+
+Neither container auto-restarts now, and `eks-recover.sh` removes the agents before restarting k3s. Floci should regain `.2` at the next reboot; that has not been tested yet. Until then the ALB name does not resolve from the instances, although the ALB itself works: the same request sent to Floci's address with the ALB's `Host` header returned 200, and both targets are healthy. Floci was deliberately not restarted to fix this now, because stopping it removed the k3s container in Step 22.
 
 ## Step 23
 

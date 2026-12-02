@@ -1,0 +1,24 @@
+# Lab 08 -> Lab 10 readiness (copy of outputs/lab-08-lab06-readiness.txt and a summary of outputs/lab-08-scaling-evidence.json; no secrets)
+
+# Lab 08 Exercise 5 part 2 - USMSStudentDataReadWrite and IRSA readiness, 2026-11-13T04:58:39Z
+policy ARN      : arn:aws:iam::000000000000:policy/USMSStudentDataReadWrite  (default version v1)
+roles carrying it:
+  - usms-ec2-app-role
+  - usms-ecs-task-role
+  - usms-eks-node-role
+bucket ARN      : arn:aws:s3:::usms-student-data   (read out of the policy document)
+bucket exists   : NO - head-bucket fails; Lab 10 creates it
+IRSA ServiceAccount: usms/usms-enrolment-sa (Lab 07 Step 21; exists: serviceaccount/usms-enrolment-sa)
+annotation it would carry on real EKS:
+  eks.amazonaws.com/role-arn: arn:aws:iam::000000000000:role/usms-enrolment-irsa-role
+that role does NOT exist: it would be a NEW role, trusting the cluster's OIDC provider for
+  sub = system:serviceaccount:usms:usms-enrolment-sa, carrying USMSStudentDataReadWrite.
+NOT usms-eks-node-role: it trusts ec2.amazonaws.com (not a web identity), and its permissions reach every pod on the node.
+OIDC provider registered for the current issuer:
+  arn:aws:iam::000000000000:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/DB7E4CB9E6344AC9BD8B2758151497C1
+
+# scaling evidence summary
+generated: 2026-11-13T04:58:29Z
+hpa: usms-enrolment-hpa min 2 max 8 target 50 %; current {'averageUtilization': 2, 'averageValue': '1m'}
+deployment: {'name': 'usms-enrolment', 'specReplicas': 2, 'readyReplicas': 2, 'nodeSelector': {'workload': 'usms'}}
+nodegroup scalingConfig: {'minSize': 2, 'maxSize': 4, 'desiredSize': 2} | resize available: False

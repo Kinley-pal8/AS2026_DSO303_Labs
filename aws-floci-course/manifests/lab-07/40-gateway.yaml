@@ -50,7 +50,7 @@ metadata:
     project: usms
     tier: web
 spec:
-  replicas: 1
+  replicas: 2   # Lab 08 Exercise 2: two replicas so usms-gateway-pdb (minAvailable 1) allows one disruption
   revisionHistoryLimit: 5
   selector:
     matchLabels:
@@ -97,18 +97,6 @@ spec:
           configMap:
             name: usms-gateway-conf
 ---
-apiVersion: v1
-kind: Service
-metadata:
-  name: usms-gateway
-  namespace: usms
-  labels:
-    app: usms-gateway
-spec:
-  type: ClusterIP
-  selector:
-    app: usms-gateway
-  ports:
-    - name: http
-      port: 80
-      targetPort: http
+# The usms-gateway Service moved to manifests/lab-08/50-service-loadbalancer.yaml (Lab 08 Step 15),
+# which replaces Lab 07's ClusterIP version. Keeping both made every apply of this file demote the
+# gateway back to ClusterIP (found in Lab 08 Exercise 2): one object, one file.
