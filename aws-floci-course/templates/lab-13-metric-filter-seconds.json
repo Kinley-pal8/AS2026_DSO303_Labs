@@ -1,0 +1,8 @@
+{
+  "logGroupName": "/usms/central/application",
+  "filterName": "usms-transcript-seconds",
+  "filterPattern": "[marker=USMS_EVENT, payload, seconds]",
+  "metricTransformations": [
+    { "metricName": "TranscriptSecondsFromLogs", "metricNamespace": "USMS/Application", "metricValue": "$seconds", "unit": "Seconds" }
+  ]
+}
