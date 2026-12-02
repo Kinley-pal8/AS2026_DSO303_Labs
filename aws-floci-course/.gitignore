@@ -39,3 +39,6 @@ Thumbs.db
 # ---- Lab 11 build output ----
 # Every service tree's dist/ (app/ and Exercise 1's app-results/), rebuilt by every build.
 labs/lab-11-cicd/*/dist/
+
+# Lab 12 Step 4: backups of the Compose file
+docker-compose.yml.bak-*

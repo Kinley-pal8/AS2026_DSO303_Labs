@@ -1,0 +1,56 @@
+{
+  "applicationName": "usms-enrolment-app",
+  "deploymentGroupName": "usms-enrolment-dg",
+  "serviceRoleArn": "arn:aws:iam::000000000000:role/usms-codedeploy-role",
+  "deploymentConfigName": "CodeDeployDefault.ECSLinear10PercentEvery1Minutes",
+  "deploymentStyle": {
+    "deploymentType": "BLUE_GREEN",
+    "deploymentOption": "WITH_TRAFFIC_CONTROL"
+  },
+  "blueGreenDeploymentConfiguration": {
+    "terminateBlueInstancesOnDeploymentSuccess": {
+      "action": "TERMINATE",
+      "terminationWaitTimeInMinutes": 5
+    },
+    "deploymentReadyOption": {
+      "actionOnTimeout": "CONTINUE_DEPLOYMENT"
+    }
+  },
+  "autoRollbackConfiguration": {
+    "enabled": true,
+    "events": [
+      "DEPLOYMENT_FAILURE",
+      "DEPLOYMENT_STOP_ON_ALARM"
+    ]
+  },
+  "ecsServices": [
+    {
+      "clusterName": "usms-ecs-cluster",
+      "serviceName": "usms-enrolment-svc"
+    }
+  ],
+  "loadBalancerInfo": {
+    "targetGroupPairInfoList": [
+      {
+        "targetGroups": [
+          {
+            "name": "usms-enrolment-tg"
+          },
+          {
+            "name": "usms-enrolment-tg-green"
+          }
+        ],
+        "prodTrafficRoute": {
+          "listenerArns": [
+            "arn:aws:elasticloadbalancing:us-east-1:000000000000:listener/app/usms-enrolment-alb/59dc0d3ea7324f5e/39f68b4c8de94b15"
+          ]
+        },
+        "testTrafficRoute": {
+          "listenerArns": [
+            "arn:aws:elasticloadbalancing:us-east-1:000000000000:listener/app/usms-enrolment-alb/59dc0d3ea7324f5e/1859373887fc4c9f"
+          ]
+        }
+      }
+    ]
+  }
+}
