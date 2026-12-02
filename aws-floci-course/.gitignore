@@ -24,6 +24,11 @@ data/
 *-access-key.json
 *credentials*
 
+# ---- Build artefacts ----
+# Lab 10 Step 17's py_compile writes bytecode next to the handler source.
+__pycache__/
+*.pyc
+
 # ---- OS / editor noise ----
 .DS_Store
 Thumbs.db
