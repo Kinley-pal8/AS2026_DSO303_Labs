@@ -1,0 +1,100 @@
+USMS end-to-end demonstration - 2026-12-02T08:55:51Z
+Floci 1.7.0. Lines in (parentheses) are notes; where an API is unsupported the lab command still
+runs, so its error is visible, followed by the labelled Lab 13 substitute.
+
+--- 1. identity: who am I, and what may this role do ---
+AWS_PROFILE         = floci
+AWS_ENDPOINT_URL    = <unset, using profile>
+configured endpoint = http://localhost:4566
+configured region   = us-east-1
+---
+--------------------------------------------------------------------
+|                         GetCallerIdentity                        |
++--------------+----------------------------------+----------------+
+|    Account   |               Arn                |    UserId      |
++--------------+----------------------------------+----------------+
+|  000000000000|  arn:aws:iam::000000000000:root  |  000000000000  |
++--------------+----------------------------------+----------------+
+[ok] Account 000000000000 — this is Floci, not real AWS.
+USMSLambdaBasic	USMSObservabilityWrite
+
+--- 2. storage: the bucket four policies have named since Lab 01 ---
+{
+    "BucketRegion": "us-east-1"
+}
+head-bucket: exit 0
+
+--- 3. trigger: what the bucket does when an object arrives ---
+usms-transcript-upload	arn:aws:lambda:us-east-1:000000000000:function:usms-transcript-notifier:live	transcripts/	.json
+
+--- 4. compute: the function that runs, and the version behind the alias ---
+$LATEST	python3.12	Active
+(Floci reports $LATEST for every qualifier - Lab 13 Step 13. The alias and the per-version record:)
+alias live -> version 4
+4	python3.12	Active	Lab 13 - instrumented + active tracing
+
+--- 5. the event: emit a structured transcript event (log + metric + trace id) ---
+  log     ok   /usms/central/application
+  metric  ok   USMS/Application
+  trace   SKIPPED (X-Ray unavailable on this build) 1-6b0fdd1e-84f4d5a9c757f6c692e1cc2f
+
+trace id: 1-6b0fdd1e-84f4d5a9c757f6c692e1cc2f
+
+--- 5b. the real path: upload a transcript, S3 invokes the notifier ---
+"9e314b5908fa6032ddc8b5bf6d519622"
+uploaded s3://usms-student-data/transcripts/checkpoint-01/demo-20261202T085601Z.json
+notifier log for that key: USMS_NOTIFY {"bucket": "usms-student-data", "event": "ObjectCreated:Put", "faculty": "unknown", "key": "transcripts/checkpoint-01/demo-20261202T085601Z.json", "metric_published": true, "readable": true, "size": 91, "trace_id": "d6af8ca4-d102-4278-afb0-418d6fec1e33"}
+
+--- 6. logs: what it said ---
+USMS_EVENT {"event":"transcript.processed","faculty":"science","seconds":0.63,"trace_id":"1-6b0fdd1e-84f4d5a9c757f6c692e1cc2f"} 0.63
+
+--- 7. metrics: what it counted ---
+CentralErrorCount
+EdgeDenyCount
+NotifyCount
+TranscriptLagSeconds
+TranscriptSecondsFromLogs
+TranscriptsProcessed
+(metric filters are unsupported here; the Lab 13 shim applies the committed filters to new log lines:)
+usms-notify-count      /aws/lambda/usms-transcript-notifier     events read    3  matched   1  -> USMS/Application/NotifyCount  2126 data points
+usms-central-errors    /usms/central/application                events read    8  matched   0  -> USMS/Application/CentralErrorCount  2125 data points
+usms-transcript-seconds /usms/central/application                events read    8  matched   8  -> USMS/Application/TranscriptSecondsFromLogs  8 data points
+
+--- 8. alarms: what would page somebody ---
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-d18bab1e-718d-483f-9962-db144fac42e5	INSUFFICIENT_DATA	None
+usms-transcript-lag-high	OK	None
+usms-enrolment-queue-high	OK	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-831e55b8-f4eb-47a8-9b55-61d882f825c0	INSUFFICIENT_DATA	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-7efab5cc-78d3-43de-9675-38079f8f6941	INSUFFICIENT_DATA	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-976390f5-8888-41ab-b0c3-c16d3d60b3ce	INSUFFICIENT_DATA	None
+usms-notify-silence	OK	None
+None
+(put-composite-alarm is unsupported, so no composite is stored, and TreatMissingData is dropped -
+ None above; intended values in templates/lab-13-alarms.json. The committed composite, evaluated live:)
+usms-transcript-pipeline-down	ALARM("usms-transcript-lag-high") OR ALARM("usms-notify-silence")
+  child   : usms-notify-silence        OK
+  child   : usms-transcript-lag-high   OK
+composite : usms-transcript-pipeline-down OK   (evaluated locally at 2026-12-02T08:58:55Z)
+
+--- 9. the dashboard somebody would look at ---
+aws: [ERROR]: An error occurred (UnsupportedOperation) when calling the GetDashboard operation: Operation GetDashboard is not supported by CloudWatch JSON.
+(get-dashboard is unsupported. The committed, generated document, rendered with live values:)
+dashboard document templates/lab-13-dashboard.json: 6 widgets, types alarm, metric, text, grid width 24, overlapping False
+[text @ x0,y0 24x2] # USMS - transcript delivery
+[metric @ x0,y2 12x6] Transcripts processed, by faculty
+    TranscriptsProcessed{science,notify} Sum      latest     2.00  over 1 points (max 2.00)
+    TranscriptsProcessed{engineering,notify} Sum      NO DATA in the last 180 min
+[metric @ x12,y2 12x6] Notification latency - max and average
+    max                                Maximum  latest     0.63  over 2 points (max 0.63)
+    avg                                Average  latest     0.60  over 2 points (max 0.63)
+    --- alarm threshold at 2
+[metric @ x0,y8 8x4] Notifications in the last 5 minutes
+    NotifyCount                        Sum      latest     1.00  over 37 points (max 1.00)
+    CentralErrorCount                  Sum      latest     0.00  over 37 points (max 0.00)
+[alarm @ x8,y8 16x4] Pipeline alarms
+    usms-transcript-pipeline-down      OK  (composite, evaluated locally)
+    usms-transcript-lag-high           OK
+    usms-notify-silence                OK
+[metric @ x0,y12 24x6] Central application errors - last 3 hours
+    errors per 5 min                   Sum      latest     0.00  over 37 points (max 0.00)
+    --- proposed paging level (no alarm on this metric yet) at 3

@@ -1,0 +1,111 @@
+USMS project inventory - 2026-12-04T16:02:04Z
+account : 000000000000
+endpoint: http://localhost:4566
+
+== identity (Lab 01) ==
+usms-ec2-app-role
+usms-ecs-task-role
+usms-events-pipeline-role
+usms-eks-node-role
+usms-codepipeline-role
+usms-edge-exec-role
+usms-lambda-exec-role
+usms-eks-cluster-role
+usms-deploy-role
+usms-codebuild-role
+usms-developer-role
+usms-breakglass-role
+usms-ecs-exec-role
+usms-transcripts-reader-role
+USMSCodeBuildBase
+USMSObservabilityWrite
+USMSEventsStartPipeline
+USMSCodePipelineBase
+USMSECSTaskExecution
+USMSStudentDataReadWrite
+USMSEKSNodePolicy
+USMSBreakGlassScaling
+USMSAssumeAppRoles
+USMSStudentDataReadOnly
+USMSEdgeBasic
+USMSEKSClusterPolicy
+USMSLambdaBasic
+USMSPermissionsBoundary
+USMSDeployBase
+USMSDeveloperBase
+
+== network (Lab 02) ==
+vpc-1e02eb31	10.0.0.0/16
+4
+
+== compute (Labs 03, 04, 05) ==
+i-b9f5a4ea4f5a738be	stopped
+i-41b909dc38373a781	terminated
+i-b617e94be1c24637e	running
+i-20bc086530a082091	terminated
+i-2e142252f014c1f12	stopped
+i-fee3fe4304bdc1f02	stopped
+i-4c44d4349ed52e43c	terminated
+i-f99c55305e6d3c491	terminated
+arn:aws:ecs:us-east-1:000000000000:cluster/usms-ecs-cluster
+usms-eks-cluster
+
+== storage and functions (Lab 10) ==
+usms-student-data	usms-pipeline-artifacts
+usms-edge-origin-response	nodejs20.x	PassThrough
+usms-edge-viewer-request	nodejs20.x	PassThrough
+usms-transcript-notifier	python3.12	Active
+
+== pipeline (Labs 11, 12) ==
+usms-enrolment-pipeline
+usms-enrolment-build	usms-results-build
+usms-enrolment
+
+== observability (Lab 13) ==
+/aws/codebuild/usms-enrolment-build	14
+/aws/codebuild/usms-results-build	14
+/aws/ecr/registry	None
+/aws/lambda/usms-edge-origin-response	14
+/aws/lambda/usms-edge-viewer-request	14
+/aws/lambda/usms-transcript-notifier	14
+/ecs/usms-enrolment	30
+/ecs/usms-legacy	30
+/usms/central/application	30
+/usms/ecs/enrolment	30
+CentralErrorCount
+EdgeDenyCount
+NotifyCount
+TranscriptLagSeconds
+TranscriptSecondsFromLogs
+TranscriptsProcessed
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-d18bab1e-718d-483f-9962-db144fac42e5	INSUFFICIENT_DATA	None
+usms-transcript-lag-high	OK	None
+usms-enrolment-queue-high	OK	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-831e55b8-f4eb-47a8-9b55-61d882f825c0	INSUFFICIENT_DATA	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-7efab5cc-78d3-43de-9675-38079f8f6941	INSUFFICIENT_DATA	None
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-976390f5-8888-41ab-b0c3-c16d3d60b3ce	INSUFFICIENT_DATA	None
+usms-notify-silence	OK	None
+None
+
+== repository ==
+lab documents   : 13
+env files       : 13
+verify scripts  : 13
+cleanup scripts : 13
+commits         : 28
+tracked secrets : 0
+
+== verification ==
+scripts/utilities/verify-lab-01.sh       PASS=37  FAIL=0
+scripts/utilities/verify-lab-02.sh       PASS=36  FAIL=0
+scripts/utilities/verify-lab-03.sh       PASS=36  FAIL=0
+scripts/utilities/verify-lab-04.sh       PASS=39  FAIL=0
+scripts/utilities/verify-lab-05.sh       PASS=47  FAIL=2
+scripts/utilities/verify-lab-06.sh       PASS=39  FAIL=3
+scripts/utilities/verify-lab-07.sh       PASS=30  FAIL=0
+scripts/utilities/verify-lab-08.sh       PASS=33  FAIL=1
+scripts/utilities/verify-lab-09.sh       PASS=48  FAIL=2
+scripts/utilities/verify-lab-10.sh       PASS=51  FAIL=0
+scripts/utilities/verify-lab-11.sh       PASS=43  FAIL=3
+scripts/utilities/verify-lab-12.sh       PASS=44  FAIL=1
+scripts/utilities/verify-lab-13.sh       PASS=38  FAIL=11

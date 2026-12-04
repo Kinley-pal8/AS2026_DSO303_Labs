@@ -1,0 +1,25 @@
+USMS telemetry inventory - 2026-11-27T19:11:36Z
+
+== log groups ==
+/aws/codebuild/usms-enrolment-build	None	0
+/aws/codebuild/usms-results-build	None	0
+/aws/ecr/registry	None	0
+/aws/lambda/usms-edge-origin-response	None	0
+/aws/lambda/usms-edge-viewer-request	None	0
+/aws/lambda/usms-transcript-notifier	None	0
+/ecs/usms-enrolment	None	0
+/ecs/usms-legacy	None	0
+/usms/ecs/enrolment	7	0
+
+== alarms ==
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-d18bab1e-718d-483f-9962-db144fac42e5	AWS/ECS	ALBRequestCountPerTarget	INSUFFICIENT_DATA
+usms-enrolment-queue-high	USMS/Enrolment	EnrolmentQueueDepth	OK
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmLow-831e55b8-f4eb-47a8-9b55-61d882f825c0	AWS/ECS	ECSServiceAverageCPUUtilization	INSUFFICIENT_DATA
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-7efab5cc-78d3-43de-9675-38079f8f6941	AWS/ECS	ECSServiceAverageCPUUtilization	INSUFFICIENT_DATA
+TargetTracking-service/usms-ecs-cluster/usms-enrolment-svc-AlarmHigh-976390f5-8888-41ab-b0c3-c16d3d60b3ce	AWS/ECS	ALBRequestCountPerTarget	INSUFFICIENT_DATA
+
+== metric namespaces already present ==
+USMS/Enrolment
+USMS/Probe
+
+== dashboards ==
